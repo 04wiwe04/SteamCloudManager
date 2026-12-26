@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Remove="PortableLauncher.cs" />
     <Resource Include="Cloud.ico" />
+    <EmbeddedResource Include="docs\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
     <PackageReference Include="AngleSharp" Version="1.11.4" />
     <PackageReference Include="SteamKit2" Version="3.5.0"/>
     <PackageReference Include="QRCoder" Version="1.7.0"/>

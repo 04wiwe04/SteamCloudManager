@@ -46,6 +46,4 @@ Install the .NET 10 SDK on Windows x64. Review the project, dependency lock file
 
 The executable is written to `release\SteamCloudManager.exe`.
 
-[Third-party notices](THIRD-PARTY-NOTICES.txt)
-
 Steam Cloud Manager is an independent utility and is not affiliated with Valve.
