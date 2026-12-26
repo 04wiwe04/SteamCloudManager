@@ -49,7 +49,7 @@
       ]]></Code>
     </Task>
   </UsingTask>
-  <Target Name="CreateAppResources" BeforeTargets="CoreCompile" Condition="'$(LayoutTest)' != 'true'">
+  <Target Name="CreateAppResources" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <Win32Resource>$(IntermediateOutputPath)App.res</Win32Resource>
     </PropertyGroup>

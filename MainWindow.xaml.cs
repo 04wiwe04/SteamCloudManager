@@ -6,7 +6,7 @@ namespace SteamCloudManager;
 
 public partial class MainWindow : Window
 {
-    readonly SteamReader steam;
+    readonly SteamReader steam = new();
     Section[] sections = [];
     string? cloudAccount;
     Section? current;
@@ -18,17 +18,14 @@ public partial class MainWindow : Window
     UiText authText;
     UiText qrText;
 
-    public MainWindow() : this(true) { }
-
-    internal MainWindow(bool restoreLogin, WindowsSteamLogin? storage = null)
+    public MainWindow()
     {
-        steam = new SteamReader(storage);
         InitializeComponent();
         Rebuild();
         SetStatus(Text("Вход не выполнен", "Signed out"));
         ApplyLanguage();
         Closing += (_, _) => active?.Cancel();
-        if (restoreLogin) Loaded += RestoreRememberedLogin;
+        Loaded += RestoreRememberedLogin;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == System.Windows.Input.Key.Escape && Dialog.IsVisible) CancelLogin(this, new());

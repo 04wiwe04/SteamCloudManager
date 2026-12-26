@@ -46,14 +46,6 @@ Install the .NET 10 SDK on Windows x64. Review the project, dependency lock file
 
 The executable is written to `release\SteamCloudManager.exe`.
 
-### Offline checks
-
-Run the following command with a dedicated output folder. The checks use synthetic data and a separate temporary Windows Credential Manager entry. They write a log and interface previews without connecting to Steam.
-
-```powershell
-.\release\SteamCloudManager.exe --self-test "$PWD\check-results"
-```
-
 [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
 Steam Cloud Manager is an independent utility and is not affiliated with Valve.

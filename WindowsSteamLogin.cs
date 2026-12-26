@@ -6,8 +6,9 @@ using static SteamCloudManager.UiLanguage;
 
 namespace SteamCloudManager;
 
-internal sealed class WindowsSteamLogin(string target = "SteamCloudManager/SteamLogin")
+internal sealed class WindowsSteamLogin
 {
+    const string CredentialTarget = "SteamCloudManager/SteamLogin";
     const uint Generic = 1;
     const uint LocalMachine = 2;
     const int NotFound = 1168;
@@ -37,7 +38,7 @@ internal sealed class WindowsSteamLogin(string target = "SteamCloudManager/Steam
 
     internal SteamReader.SessionLogin? Load()
     {
-        if (!Read(target, Generic, 0, out var pointer))
+        if (!Read(CredentialTarget, Generic, 0, out var pointer))
         {
             int code = Marshal.GetLastWin32Error();
             if (code == NotFound) return null;
@@ -74,7 +75,7 @@ internal sealed class WindowsSteamLogin(string target = "SteamCloudManager/Steam
                 var value = new Credential
                 {
                     Type = Generic,
-                    Target = target,
+                    Target = CredentialTarget,
                     UserName = login.AccountName,
                     Persist = LocalMachine,
                     BlobSize = (uint)bytes.Length,
@@ -89,7 +90,7 @@ internal sealed class WindowsSteamLogin(string target = "SteamCloudManager/Steam
 
     internal void Forget()
     {
-        if (Delete(target, Generic, 0)) return;
+        if (Delete(CredentialTarget, Generic, 0)) return;
         int code = Marshal.GetLastWin32Error();
         if (code != NotFound) throw StorageError(code);
     }

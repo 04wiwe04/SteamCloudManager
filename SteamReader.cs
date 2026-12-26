@@ -28,9 +28,7 @@ public sealed class SteamReader
     private sealed class SavedLoginRejectedException : Exception { }
 
     private readonly LoginCache logins = new();
-    private readonly WindowsSteamLogin storage;
-
-    internal SteamReader(WindowsSteamLogin? storage = null) => this.storage = storage ?? new();
+    private readonly WindowsSteamLogin storage = new();
 
     internal bool RememberOnThisPc { get; set; }
     internal void RestoreLogin()

@@ -11,11 +11,8 @@ using System.Windows.Forms;
 internal static class PortableLauncher
 {
     [STAThread]
-    private static int Main(string[] args)
+    private static int Main()
     {
-        if (args.Length != 0 && (args.Length != 2 || args[0] != "--self-test"))
-            return 2;
-
         string folder = Path.Combine(Path.GetTempPath(), "SteamCloudManager-" + Guid.NewGuid().ToString("N"));
         bool created = false;
         int exitCode;
@@ -39,8 +36,6 @@ internal static class PortableLauncher
             start.EnvironmentVariables["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(folder, "runtime");
             start.EnvironmentVariables["TEMP"] = folder;
             start.EnvironmentVariables["TMP"] = folder;
-            if (args.Length != 0)
-                start.Arguments = "--self-test \"" + Path.GetFullPath(args[1]).TrimEnd(Path.DirectorySeparatorChar) + "\"";
             using (Process process = Process.Start(start))
             {
                 if (process == null) throw new InvalidOperationException("Не удалось запустить приложение.");
@@ -50,7 +45,7 @@ internal static class PortableLauncher
         }
         catch (Exception ex)
         {
-            if (args.Length == 0) MessageBox.Show(ex.Message, "Steam Cloud Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ex.Message, "Steam Cloud Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
             exitCode = 1;
         }
 
@@ -66,9 +61,8 @@ internal static class PortableLauncher
                 catch (IOException) { Thread.Sleep(150); }
                 catch (UnauthorizedAccessException) { Thread.Sleep(150); }
             }
-            if (args.Length == 0)
-                MessageBox.Show("Windows удерживает временные файлы. Папка: " + folder,
-                    "Steam Cloud Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Windows удерживает временные файлы. Папка: " + folder,
+                "Steam Cloud Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 3;
         }
         return exitCode;
