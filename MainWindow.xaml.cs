@@ -11,9 +11,7 @@ public partial class MainWindow : Window
     string? cloudAccount;
     Section? current;
     bool selecting;
-    bool busy;
     bool ShowEmptyCloud => cloudAccount != null && sections.All(app => app.ConfirmedEmpty);
-    CancellationTokenSource? active;
     UiText statusText;
     UiText authText;
     UiText qrText;
@@ -120,23 +118,22 @@ public partial class MainWindow : Window
         WelcomeTitle.Text = empty
             ? T("Скорее всего, ваше облако пустое", "Your Steam Cloud is probably empty")
             : T("Откройте Steam Cloud", "Open Steam Cloud");
-        WelcomeHint.Text = busy ? T("Загружаем игры и файлы из вашего Steam Cloud.", "Loading your games and files from Steam Cloud.")
+        WelcomeHint.Text = Busy ? T("Загружаем игры и файлы из вашего Steam Cloud.", "Loading your games and files from Steam Cloud.")
             : empty ? T("Обновите облако, чтобы проверить ещё раз.", "Refresh the cloud to check again.")
             : T("Войдите в Steam, чтобы увидеть игры и файлы, сохранённые в облаке.", "Sign in to Steam to see your games and files stored in the cloud.");
-        RememberLogin.Visibility = signedIn || busy ? Visibility.Collapsed : Visibility.Visible;
-        WelcomeConnect.Content = busy ? T("Остановить", "Stop")
+        RememberLogin.Visibility = signedIn || Busy ? Visibility.Collapsed : Visibility.Visible;
+        WelcomeConnect.Content = Busy ? T("Остановить", "Stop")
             : signedIn ? T("Обновить облако", "Refresh cloud") : T("Войти в Steam", "Sign in to Steam");
-        Connect.Content = busy ? T("Остановить", "Stop") : T("Обновить облако", "Refresh cloud");
+        Connect.Content = Busy ? T("Остановить", "Stop") : T("Обновить облако", "Refresh cloud");
     }
 
-    void Busy(bool value)
+    void UpdateActions()
     {
-        busy = value;
         Connect.IsEnabled = true;
         UpdateWelcome();
-        ForgetSteam.IsEnabled = !value;
+        ForgetSteam.IsEnabled = !Busy;
         ForgetSteam.Visibility = cloudAccount == null && !steam.HasSavedLogin ? Visibility.Collapsed : Visibility.Visible;
-        DeleteCloud.IsEnabled = !value && current?.LiveAccount != null && SelectedCloudFiles().Any();
+        DeleteCloud.IsEnabled = !Busy && current?.LiveAccount != null && SelectedCloudFiles().Any();
         UpdateDeleteGames();
     }
 
@@ -168,7 +165,7 @@ public partial class MainWindow : Window
     void UpdateDeleteGames()
     {
         var count = Apps.SelectedItems.Count;
-        DeleteGames.IsEnabled = cloudAccount != null && !busy && count > 0;
+        DeleteGames.IsEnabled = cloudAccount != null && !Busy && count > 0;
     }
 
     void ChooseApp(object sender, SelectionChangedEventArgs? e)
@@ -220,7 +217,7 @@ public partial class MainWindow : Window
     {
         if (Files == null || Detail == null) return;
         int eligible = SelectedCloudFiles().Count();
-        DeleteCloud.IsEnabled = !busy && current?.LiveAccount != null && eligible > 0;
+        DeleteCloud.IsEnabled = !Busy && current?.LiveAccount != null && eligible > 0;
         DeleteCloud.Content = eligible > 1 ? T($"Удалить файлы ({eligible})…", $"Delete files ({eligible})…") : T("Удалить файлы…", "Delete files…");
         Detail.Text = Files.SelectedItems.Count > 1 ? T($"Выделено {Files.SelectedItems.Count} · Ctrl+C копирует строки.",
             $"{Files.SelectedItems.Count} selected · Ctrl+C copies rows.")
@@ -237,214 +234,9 @@ public partial class MainWindow : Window
         cloudAccount = null;
         current = null;
         Search.Clear();
-        Busy(false);
+        UpdateActions();
         Rebuild();
         Progress();
         SetStatus(Text("Вход не выполнен", "Signed out"));
     }
-
-    void CancelLogin(object sender, RoutedEventArgs e)
-    {
-        active?.Cancel();
-        Dialog.Visibility = Visibility.Collapsed;
-        QrImage.Source = null;
-    }
-    void ShowSessionQr(CancellationTokenSource session, string? url)
-    {
-        if (active != session || session.IsCancellationRequested) return;
-        if (url == null)
-        {
-            QrImage.Source = null;
-            Dialog.Visibility = Visibility.Collapsed;
-            return;
-        }
-        try
-        {
-            Dialog.Visibility = Visibility.Visible;
-            QrImage.Source = SteamReader.Qr(url);
-            QrImage.Visibility = Visibility.Visible;
-            SetQr(Text("Ожидание подтверждения в Steam Guard…", "Waiting for Steam Guard approval…"));
-        }
-        catch { session.Cancel(); }
-    }
-
-    IEnumerable<Entry> SelectedCloudFiles() => Files.SelectedItems.OfType<Entry>()
-        .Where(file => file is { State: 0, Sha.Length: 40 });
-
-    bool ShowDeleteDetails(string title, string summary, IEnumerable<string> lines, bool confirm) =>
-        new DeleteDetails(title, summary, lines, confirm) { Owner = this }.ShowDialog() == true;
-
-    async void DeleteSelected(object sender, RoutedEventArgs e)
-    {
-        if (active != null || current is not { LiveAccount: string account } app) return;
-        var files = SelectedCloudFiles().ToArray();
-        if (files.Length == 0) return;
-        await ExecuteDeletion([app], files, account);
-    }
-
-    async void DeleteSelectedGames(object sender, RoutedEventArgs e)
-    {
-        if (active != null || !DeleteGames.IsEnabled) return;
-        var games = Apps.SelectedItems.OfType<Section>().DistinctBy(game => game.Id).ToArray();
-        if (games.Length == 0) return;
-        if (cloudAccount != null) await ExecuteDeletion(games, null, cloudAccount);
-    }
-
-    async Task ExecuteDeletion(Section[] games, Entry[]? files, string? account)
-    {
-        UiText scope = files == null ? Text($"Выбрано разделов: {games.Length}.", $"Selected sections: {games.Length}.")
-            : $"{games[0].Name} (AppID {games[0].Id}).";
-        using var session = new CancellationTokenSource();
-        active = session;
-        Busy(true);
-        QrImage.Visibility = Visibility.Collapsed;
-        SetAuth(Text($"{scope.Russian} Утилита прочитает облачные списки Steam и покажет их перед удалением.",
-            $"{scope.English} Review the Steam Cloud file list before confirming deletion."));
-        SetQr(Text("Подключение…", "Connecting…"));
-        Dialog.Visibility = Visibility.Visible;
-        bool confirmed = false;
-        UiText status;
-        UiText[] details = [];
-        try
-        {
-            var outcome = await Task.Run(async () =>
-            {
-                (UiText Message, UiText[] Details)? result = null;
-                await steam.RunSession(account,
-                    url => Dispatcher.InvokeAsync(() => ShowSessionQr(session, url)),
-                    text => Dispatcher.InvokeAsync(() =>
-                    {
-                        SetStatus(text);
-                        if (QrImage.Source == null) SetQr(text);
-                    }),
-                    session.Token,
-                    async (cloud, id, ct) =>
-                    {
-                        void Update(Section game, List<Entry>? rows) => Dispatcher.Invoke(() =>
-                        {
-                            game.Live = rows;
-                            game.LiveAccount = rows == null ? null : id;
-                            game.Note = rows == null ? Text("Требуется повторная проверка", "Refresh required") : "";
-                        });
-                        void Report(UiText text) => Dispatcher.InvokeAsync(() => SetStatus(text));
-                        bool Confirm(CloudDelete.GamePlan[] plans) => Dispatcher.Invoke(() =>
-                        {
-                            if (ct.IsCancellationRequested || !IsLoaded) return false;
-                            long count = plans.Sum(plan => (long)plan.Files.Length);
-                            var message = T($"Разделов: {plans.Length} · Профиль Steam {id}\nФайлов к удалению: {count}\nSteam может применить изменение при следующей синхронизации. Удаление может быть необратимым.",
-                                $"Sections: {plans.Length} · Steam account {id}\nFiles to delete: {count}\nSteam may apply these changes during the next sync. Deletion may be permanent.");
-                            var paths = plans.SelectMany(plan =>
-                                new[] { T($"{plan.Game.Name} (AppID {plan.Game.Id}) · {plan.Files.Length} файлов", $"{plan.Game.Name} (AppID {plan.Game.Id}) · {plan.Files.Length} files") }
-                                    .Concat(plan.Files.Select(file => $"    {file.Path} · {file.Size}"))
-                                    .Append(""));
-                            confirmed = ShowDeleteDetails(T("Подтвердить удаление", "Confirm deletion"), message, paths, true);
-                            if (confirmed) Connect.IsEnabled = false;
-                            return confirmed;
-                        });
-                        if (files == null)
-                        {
-                            result = await CloudDelete.RunGames(cloud, games, Confirm, Report, Update, ct);
-                        }
-                        else
-                        {
-                            var game = games[0];
-                            var outcome = await CloudDelete.Run(cloud, game, files,
-                                () => Confirm([new(game, files)]), Report, ct);
-                            Update(game, outcome.Files);
-                            result = (outcome.Message, outcome.Details);
-                        }
-                    });
-                return result ?? throw Error(message => new InvalidOperationException(message), Text("Steam не вернул результат операции.", "Steam did not report the outcome."));
-            });
-            status = outcome.Message;
-            details = outcome.Details;
-        }
-        catch (Exception ex)
-        {
-            if (confirmed)
-            {
-                foreach (var game in games)
-                {
-                    game.Live = null;
-                    game.LiveAccount = null;
-                    game.Note = Text("Требуется повторная проверка", "Refresh required");
-                }
-                status = Text("Итог удаления неизвестен. Перечитай список Steam перед повторной попыткой.", "The deletion outcome is unknown. Refresh the Steam Cloud list before trying again.");
-            }
-            else
-            {
-                status = ex switch
-                {
-                    OperationCanceledException => Text("Проверка отменена или соединение прервано.", "The check was canceled or Steam disconnected."),
-                    TimeoutException => Text("Время ожидания Steam истекло.", "Steam timed out."),
-                    InvalidOperationException => Message(ex),
-                    _ => Text($"Проверка файла не удалась · {ex.GetType().Name}", $"Could not verify the file · {ex.GetType().Name}")
-                };
-            }
-        }
-        finally
-        {
-            EndOperation();
-            Rebuild();
-            Progress();
-        }
-        SetStatus(status);
-        if (details.Length > 0 && IsLoaded)
-            ShowDeleteDetails(T("Результат удаления", "Deletion results"), status, details.Select(line => line.Value), false);
-    }
-
-    void EndOperation()
-    {
-        QrImage.Source = null;
-        Dialog.Visibility = Visibility.Collapsed;
-        active = null;
-        Busy(false);
-    }
-
-    async void OpenLogin(object sender, RoutedEventArgs e)
-    {
-        if (active != null) { active.Cancel(); return; }
-        if (cloudAccount == null)
-        {
-            bool remember = RememberLogin.IsChecked == true;
-            if (!remember && steam.RememberOnThisPc)
-            {
-                try { steam.SignOut(); }
-                catch (InvalidOperationException ex) { SetStatus(Message(ex)); return; }
-            }
-            steam.RememberOnThisPc = remember;
-        }
-        using var session = new CancellationTokenSource();
-        active = session;
-        Busy(true);
-        QrImage.Visibility = Visibility.Collapsed;
-        SetQr(Text("Подключение…", "Connecting…"));
-        SetAuth(Text("Подтверди вход в мобильном Steam Guard.", "Confirm sign-in in the Steam mobile app."));
-        Dialog.Visibility = steam.HasSavedLogin ? Visibility.Collapsed : Visibility.Visible;
-        try
-        {
-            var result = await Task.Run(() => steam.Scan(
-                url => Dispatcher.InvokeAsync(() => ShowSessionQr(session, url)),
-                message => Dispatcher.InvokeAsync(() => SetStatus(message)),
-                session.Token));
-            Present(result.Sections, result.Account);
-
-        }
-        catch (OperationCanceledException)
-        {
-            SetStatus(session.IsCancellationRequested ? Text("Сканирование остановлено.", "Scan stopped.")
-                : Text("Steam прервал соединение.", "Steam disconnected."));
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or TimeoutException)
-        {
-            SetStatus(Message(ex));
-        }
-        catch (Exception ex) { SetStatus(Text($"Ошибка Steam · {ex.GetType().Name}", $"Steam error · {ex.GetType().Name}")); }
-        finally
-        {
-            EndOperation();
-
-        }
-    }
 }
-

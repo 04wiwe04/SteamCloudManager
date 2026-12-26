@@ -50,10 +50,10 @@
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="2" HorizontalAlignment="Right" x:Name="Connect" Content="Обновить облако" Visibility="Collapsed" Click="OpenLogin" Background="{StaticResource Accent}" Foreground="#102538" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="34" Height="34" CornerRadius="7" Background="#304C67">
+                    <Border Width="36" Height="36" CornerRadius="7" Background="#304C67">
                         <Path Width="21" Height="15" Stretch="Uniform" Stroke="#A8DDFB" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 5,13 A 3.5,3.5 0 0 1 4,6.2 A 5,5 0 0 1 13.5,5.6 A 3.8,3.8 0 1 1 16,13 Z" />
                     </Border>
-                    <TextBlock Text="Steam Cloud Manager" FontSize="20" FontWeight="SemiBold" Margin="11,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Steam Cloud Manager" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="EnglishFlag" Click="SelectLanguage" ToolTip="English (US)" AutomationProperties.Name="English (US)" Style="{StaticResource LanguageButton}">

@@ -14,7 +14,7 @@ Browse the files in your Steam Cloud account and delete selected saves or all cl
 
 ## How to use it
 
-1. Launch the executable. Use the flags in the header to switch between English and Russian.
+1. Launch `SteamCloudManager.exe`. Use the flags in the header to switch between English and Russian.
 2. Select **Sign in to Steam** and confirm the request in the Steam mobile app using Steam Guard.
 3. Search by game name or AppID, then filter the file list by name or path. Hold Ctrl or Shift to select multiple items.
 4. Review the account, games and exact file paths in the confirmation window. Cancel if anything looks wrong.

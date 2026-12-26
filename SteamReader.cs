@@ -198,7 +198,7 @@ public sealed class SteamReader
         {
             try { while (!ct.IsCancellationRequested) await callbacks.RunWaitCallbackAsync(ct); }
             catch (OperationCanceledException) { }
-            catch { life.Cancel(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); life.Cancel(); }
         });
         try
         {
@@ -251,7 +251,7 @@ public sealed class SteamReader
         finally
         {
             life.Cancel();
-            try { client.Disconnect(); } catch { }
+            try { client.Disconnect(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             try { await pump.WaitAsync(TimeSpan.FromSeconds(2)); } catch (TimeoutException) { }
         }
     }
