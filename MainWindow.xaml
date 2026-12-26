@@ -1,0 +1,225 @@
+<Window x:Class="SteamCloudManager.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Steam Cloud Manager" Icon="Cloud.ico" Width="1150" Height="744" MinWidth="830" MinHeight="525" WindowStartupLocation="CenterScreen" Background="#131C27" Foreground="#E8EEF4" ThemeMode="Dark" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource Soft}" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style TargetType="DataGridColumnHeader">
+                <Setter Property="Background" Value="#243343" />
+                <Setter Property="Foreground" Value="#C9D7E5" />
+                <Setter Property="Height" Value="37" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style TargetType="DataGridCell">
+                <Setter Property="Foreground" Value="#DFE9F1" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridCell">
+                            <Border Background="{TemplateBinding Background}" Padding="12,0">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                        <Setter Property="Background" Value="#294A65" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64" />
+            <RowDefinition />
+            <RowDefinition Height="44" />
+        </Grid.RowDefinitions>
+        <Border Background="#1B2838" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="2" HorizontalAlignment="Right" x:Name="Connect" Content="Обновить облако" Visibility="Collapsed" Click="OpenLogin" Background="{StaticResource Accent}" Foreground="#102538" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="7" Background="#304C67">
+                        <Path Width="21" Height="15" Stretch="Uniform" Stroke="#A8DDFB" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 5,13 A 3.5,3.5 0 0 1 4,6.2 A 5,5 0 0 1 13.5,5.6 A 3.8,3.8 0 1 1 16,13 Z" />
+                    </Border>
+                    <TextBlock Text="Steam Cloud Manager" FontSize="20" FontWeight="SemiBold" Margin="11,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="EnglishFlag" Click="SelectLanguage" ToolTip="English (US)" AutomationProperties.Name="English (US)" Style="{StaticResource LanguageButton}">
+                        <Image Width="30" Height="20" Source="{StaticResource UnitedStates}" />
+                    </Button>
+                    <Button x:Name="RussianFlag" Click="SelectLanguage" ToolTip="Русский" AutomationProperties.Name="Русский" Style="{StaticResource LanguageButton}" Margin="6,0,0,0">
+                        <Image Width="30" Height="20" Source="{StaticResource Russia}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid x:Name="CloudContent" Grid.Row="1" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="288" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border Background="{StaticResource Panel}" BorderBrush="#303E4C" BorderThickness="0,0,1,0" Padding="16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <Grid Margin="0,0,0,10">
+                            <TextBox x:Name="Search" Height="36" TextChanged="FilterApps" AutomationProperties.Name="Поиск разделов" />
+                            <TextBlock x:Name="SearchHint" Text="Поиск по игре или AppID" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0" Foreground="{StaticResource Soft}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text,ElementName=Search}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Bottom" x:Name="DeleteGames" Padding="6,8" FontSize="13" Content="Удалить все файлы выбранных игр…" Click="DeleteSelectedGames" Margin="0,10,0,0" IsEnabled="False" ToolTip="Ctrl добавляет игру к выделению, Shift выделяет диапазон.">
+                        <Button.ContentTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextAlignment="Center" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
+                    <ListBox x:Name="Apps" SelectionMode="Extended" Background="Transparent" BorderThickness="0" Foreground="#E8EEF4" SelectionChanged="ChooseApp" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Row" Background="Transparent" Padding="10,8" CornerRadius="5" Margin="0,1">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background" Value="#293B4D" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Row" Property="Background" Value="#304B63" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Margin="7,0,0,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                        <TextBlock Text="{Binding Sub}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Column="1" Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,0,12">
+                    <TextBlock x:Name="Category" Style="{StaticResource Hint}" />
+                    <TextBlock x:Name="TitleText" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,4" />
+                    <TextBlock x:Name="SectionStats" Foreground="{StaticResource Accent}" FontSize="13" />
+                    <TextBlock x:Name="Explainer" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+                <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Left" x:Name="DeleteCloud" Height="36" Content="Удалить файлы…" Click="DeleteSelected" IsEnabled="False" Margin="0,0,12,0" />
+                    <Grid>
+                        <TextBox x:Name="PathFilter" Height="36" TextChanged="FilterFiles" />
+                        <TextBlock x:Name="FindFileLabel" IsHitTestVisible="False" Foreground="{StaticResource Soft}" VerticalAlignment="Center" Margin="10,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text,ElementName=PathFilter}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+                <Grid Grid.Row="2">
+                    <DataGrid x:Name="Files" HorizontalScrollBarVisibility="Auto" Background="#1C2530" RowBackground="#1C2530" AlternatingRowBackground="#202C39" GridLinesVisibility="None" BorderThickness="0" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" RowHeight="34" FontSize="13" SelectionChanged="ReadDetail" SelectionMode="Extended">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Файл" Binding="{Binding FileName}" Width="*" MinWidth="136">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="ToolTip" Value="{Binding Path}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Размер" Binding="{Binding Size}" SortMemberPath="Bytes" Width="108" />
+                            <DataGridTextColumn Header="Изменён" Binding="{Binding Date}" SortMemberPath="Timestamp" Width="164" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Hint}" TextWrapping="Wrap" TextAlignment="Center" Margin="16,40,16,8" />
+                </Grid>
+                <DockPanel Grid.Row="3" Margin="0,12,0,0">
+                    <TextBlock DockPanel.Dock="Right" x:Name="FileCount" Style="{StaticResource Hint}" Margin="12,0,0,0" />
+                    <TextBlock x:Name="Detail" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" />
+                </DockPanel>
+            </Grid>
+        </Grid>
+        <Grid x:Name="Welcome" Grid.Row="1" Margin="12">
+            <Border MaxWidth="540" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="32,20">
+                <StackPanel>
+                    <Border Width="54" Height="54" CornerRadius="11" Background="#304C67" HorizontalAlignment="Center" Margin="0,0,0,17">
+                        <Path Width="29" Height="22" Stretch="Uniform" Stroke="#A8DDFB" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 5,13 A 3.5,3.5 0 0 1 4,6.2 A 5,5 0 0 1 13.5,5.6 A 3.8,3.8 0 1 1 16,13 Z" />
+                    </Border>
+                    <TextBlock x:Name="WelcomeTitle" TextWrapping="Wrap" Text="Откройте Steam Cloud" TextAlignment="Center" FontSize="26" FontWeight="SemiBold" />
+                    <TextBlock x:Name="WelcomeHint" Text="Войдите в Steam, чтобы увидеть игры и файлы, сохранённые в облаке." TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Hint}" FontSize="15" LineHeight="24" Margin="0,8,0,0" />
+                    <CheckBox x:Name="RememberLogin" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="#E8EEF4" />
+                    <Button x:Name="WelcomeConnect" Content="Войти в Steam" Click="OpenLogin" Background="{StaticResource Accent}" Foreground="#102538" HorizontalAlignment="Center" Margin="0,16,0,0" MinWidth="155" Padding="18,9" />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Border Grid.Row="2" Background="#1B2838" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="16,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="ForgetSteam" Content="Выйти" Click="ForgetSteamLogin" Visibility="Collapsed" Padding="9,3" Margin="8,6,0,6" />
+                <TextBlock DockPanel.Dock="Right" x:Name="Meter" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock x:Name="Status" VerticalAlignment="Center" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+        <Grid x:Name="Dialog" Grid.RowSpan="3" Background="#CC10161D" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Border Width="440" Padding="25,21" CornerRadius="10" VerticalAlignment="Center" Background="#26384A">
+                        <StackPanel>
+                            <TextBlock x:Name="LoginTitle" Text="Вход в Steam" FontSize="23" FontWeight="SemiBold" />
+                            <TextBlock x:Name="AuthNote" TextWrapping="Wrap" Margin="0,8,0,12" />
+                            <Image x:Name="QrImage" Visibility="Collapsed" Width="220" Height="220" RenderOptions.BitmapScalingMode="NearestNeighbor" Margin="0,0,0,12" />
+                            <TextBlock x:Name="QrHint" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="0,0,0,12" />
+                            <Button x:Name="CancelSignIn" Content="Отмена" Click="CancelLogin" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

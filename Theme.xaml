@@ -1,0 +1,89 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Soft" Color="#ADBED0" />
+    <SolidColorBrush x:Key="Accent" Color="#66C0F4" />
+    <Style TargetType="Button">
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Background" Value="#2A3D51" />
+        <Setter Property="Foreground" Value="#E9F3FA" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Surface" CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Opacity" Value=".83" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="#A7DAFA" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Surface" Property="Opacity" Value=".42" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="#141B24" />
+        <Setter Property="Foreground" Value="#E8EEF4" />
+        <Setter Property="Padding" Value="9,6" />
+        <Setter Property="BorderBrush" Value="#3A4B5B" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Input" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Input" Property="BorderBrush" Value="{StaticResource Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Input" Property="Opacity" Value=".55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="CaretBrush" Value="White" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <SolidColorBrush x:Key="Panel" Color="#1C2836" />
+    <SolidColorBrush x:Key="Line" Color="#304253" />
+    <Style TargetType="Button" x:Key="LanguageButton" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="#223245" />
+        <Setter Property="Padding" Value="8,6" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="Selected">
+                <Setter Property="Background" Value="#304C67" />
+                <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <DrawingImage x:Key="UnitedStates">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#F6F8FD" Geometry="M0,0 H120 V80 H0Z" />
+                <GeometryDrawing Brush="#D20835" Geometry="M0,9 H120 V18 H0Z M0,27 H120 V36 H0Z M0,45 H120 V54 H0Z M0,63 H120 V72 H0Z" />
+                <GeometryDrawing Brush="#3056B1" Geometry="M0,0 H60 V45 H0Z" />
+                <GeometryDrawing Brush="White" Geometry="F1 M9,3 l3,9 -8,-6 h10 l-8,6 Z M23,3 l3,9 -8,-6 h10 l-8,6 Z M37,3 l3,9 -8,-6 h10 l-8,6 Z M51,3 l3,9 -8,-6 h10 l-8,6 Z M9,17 l3,9 -8,-6 h10 l-8,6 Z M23,17 l3,9 -8,-6 h10 l-8,6 Z M37,17 l3,9 -8,-6 h10 l-8,6 Z M51,17 l3,9 -8,-6 h10 l-8,6 Z M9,31 l3,9 -8,-6 h10 l-8,6 Z M23,31 l3,9 -8,-6 h10 l-8,6 Z M37,31 l3,9 -8,-6 h10 l-8,6 Z M51,31 l3,9 -8,-6 h10 l-8,6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="Russia">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#F6F8FD" Geometry="M0,0 H30 V7 H0Z" />
+                <GeometryDrawing Brush="#174EAF" Geometry="M0,7 H30 V14 H0Z" />
+                <GeometryDrawing Brush="#DC3043" Geometry="M0,14 H30 V20 H0Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>

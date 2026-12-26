@@ -1,0 +1,58 @@
+<Project>
+  <!-- Provide only the icon and UAC manifest. Default C# resources also
+       include numeric VERSIONINFO even without assembly version attributes. -->
+  <UsingTask TaskName="WriteAppResources" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Icon ParameterType="System.String" Required="true" />
+      <Manifest ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        using (var output = new BinaryWriter(File.Create(Destination)))
+        using (var icons = new BinaryReader(File.OpenRead(Icon)))
+        using (var group = new BinaryWriter(new MemoryStream()))
+        {
+            void WriteEntry(ushort type, ushort id, byte[] data)
+            {
+                output.Write(data.Length);
+                output.Write(32); // Header size with ordinal type and name.
+                output.Write(ushort.MaxValue);
+                output.Write(type);
+                output.Write(ushort.MaxValue);
+                output.Write(id);
+                output.Write(new byte[16]);
+                output.Write(data);
+                while (output.BaseStream.Position % 4 != 0) output.Write((byte)0);
+            }
+
+            WriteEntry(0, 0, new byte[0]);
+            group.Write(icons.ReadBytes(4));
+            ushort count = icons.ReadUInt16();
+            group.Write(count);
+            for (int i = 0; i < count; i++)
+            {
+                icons.BaseStream.Position = 6 + 16 * i;
+                group.Write(icons.ReadBytes(8));
+                int length = icons.ReadInt32();
+                group.Write(length);
+                ushort id = (ushort)(i + 1);
+                group.Write(id);
+                icons.BaseStream.Position = icons.ReadUInt32();
+                WriteEntry(3, id, icons.ReadBytes(length));
+            }
+            WriteEntry(14, 1, ((MemoryStream)group.BaseStream).ToArray());
+            WriteEntry(24, 1, File.ReadAllBytes(Manifest));
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="CreateAppResources" BeforeTargets="CoreCompile" Condition="'$(LayoutTest)' != 'true'">
+    <PropertyGroup>
+      <Win32Resource>$(IntermediateOutputPath)App.res</Win32Resource>
+    </PropertyGroup>
+    <WriteAppResources Icon="$(AppIconFile)" Manifest="app.manifest" Destination="$(Win32Resource)" />
+  </Target>
+</Project>
