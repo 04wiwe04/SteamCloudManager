@@ -34,16 +34,15 @@ Only files that Steam lists for your account are available here. This does not r
 - Games with no active cloud files are hidden. Games whose contents could not be verified stay visible.
 - Before deleting files, the app checks the selection against Steam again. It requests a fresh list afterward to verify the result.
 - **Remember my sign-in on this PC** stores a Steam sign-in token in Windows Credential Manager. Leave it unchecked if you do not want to save your sign-in. **Sign out** removes the saved entry.
-- The portable launcher extracts its own files to a temporary directory and attempts to remove it on exit.
 
 ## Build from source
 
-Install the .NET 10 SDK on Windows x64. Review the project, dependency lock file and build script, then run the following command in PowerShell from the repository root.
+Install the .NET 10 SDK on Windows x64. From the repository root, run the following command in PowerShell.
 
 ```powershell
-.\build-portable.ps1
+dotnet publish -c Release -o release
 ```
 
-The executable is written to `release\SteamCloudManager.exe`.
+The output is `release\SteamCloudManager.exe`. The self-contained build includes the .NET runtime.
 
-Steam Cloud Manager is an independent utility and is not affiliated with Valve.
+Steam Cloud Manager is an independent project and is not affiliated with Valve.

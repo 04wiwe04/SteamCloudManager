@@ -16,9 +16,9 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode>true</RestoreLockedMode>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="PortableLauncher.cs" />
     <Resource Include="Cloud.ico" />
     <EmbeddedResource Include="docs\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
     <PackageReference Include="AngleSharp" Version="1.11.4" />
