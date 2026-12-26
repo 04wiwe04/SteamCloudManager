@@ -2,7 +2,7 @@
 
 Browse the files in your Steam Cloud account and delete selected saves or all cloud files for the games you choose. You can also delete Steam Input controller layouts stored in Steam Cloud. Games do not need to be installed.
 
-[**Download SteamCloudManager.exe**](https://github.com/04wiwe04/SteamCloudManager/releases/latest/download/SteamCloudManager.exe) · [Release notes](https://github.com/04wiwe04/SteamCloudManager/releases/latest) · [Build from source](#build-from-source)
+[**Download Steam Cloud Manager**](https://github.com/04wiwe04/SteamCloudManager/releases/latest/download/SteamCloudManager.exe) · [Release notes](https://github.com/04wiwe04/SteamCloudManager/releases/latest) · [Build from source](#build-from-source)
 
 **Windows x64** · **English and Russian** · **Portable**
 
