@@ -9,7 +9,7 @@ namespace SteamCloudManager;
 
 internal static class CloudIndex
 {
-    internal static readonly Uri Source = new("https://store.steampowered.com/account/remotestorage?l=english");
+    private static readonly Uri Source = new("https://store.steampowered.com/account/remotestorage?l=english");
     private const int PageLimit = 12 * 1024 * 1024;
 
     internal static async Task<Section[]> ReadAsync(ulong steamId, string accessToken, CancellationToken ct)
@@ -44,7 +44,7 @@ internal static class CloudIndex
                 if (page.Length + read > PageLimit) throw Error(message => new InvalidDataException(message), Text("Список Steam больше допустимого размера.", "The Steam Cloud page is too large."));
                 page.Write(buffer, 0, read);
             }
-            return Parse(Encoding.UTF8.GetString(page.ToArray()), steamId);
+            return Parse(Encoding.UTF8.GetString(page.GetBuffer(), 0, (int)page.Length), steamId);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -54,7 +54,7 @@ internal static class CloudIndex
 
     internal static Section[] Parse(string html, ulong steamId)
     {
-        var doc = new HtmlParser().ParseDocument(html);
+        using var doc = new HtmlParser().ParseDocument(html);
         var id = Regex.Match(html, """\bg_steamID\s*=\s*['"]?(\d{17,20})\b""",
             RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         if (id.Success && (!ulong.TryParse(id.Groups[1].Value, out var actual) || actual != steamId))

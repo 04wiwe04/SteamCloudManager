@@ -2,12 +2,10 @@ using SteamKit2;
 using static SteamCloudManager.UiLanguage;
 using SteamKit2.Authentication;
 using SteamKit2.Internal;
-using QRCoder;
-using System.Windows.Media.Imaging;
 
 namespace SteamCloudManager;
 
-public sealed class SteamReader
+internal sealed class SteamReader
 {
     internal sealed record SessionLogin(string AccountId, string AccountName, string Token);
 
@@ -80,16 +78,6 @@ public sealed class SteamReader
         return files;
     }
 
-    public static BitmapImage Qr(string text)
-    {
-        using var qr = QRCodeGenerator.GenerateQrCode(text, QRCodeGenerator.ECCLevel.M);
-        using var enc = new PngByteQRCode(qr);
-        using var stream = new MemoryStream(enc.GetGraphic(8));
-        var b = new BitmapImage();
-        b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = stream; b.EndInit(); b.Freeze();
-        return b;
-    }
-
     internal async Task<(Section[] Sections, string Account)> Scan(Action<string?> qr, Action<UiText> info, CancellationToken cancel)
     {
         Section[] sections = [];
@@ -118,27 +106,27 @@ public sealed class SteamReader
                 info(Text($"Читаю файлы · {i + 1} из {sections.Length} · {app.Name}", $"Reading files · {i + 1} of {sections.Length} · {app.Name}"));
                 try
                 {
-                    app.Live = await ReadFiles(cloud, app, ct);
-                    app.LiveAccount = account;
+                    app.SetFiles(account, await ReadFiles(cloud, app, ct));
                 }
                 catch (ReadRejected ex)
                 {
-                    app.Note = ex.Result.ToString();
+                    app.MarkUnavailable(ex.Result.ToString());
                     if (ex.Result == EResult.RateLimitExceeded)
                     {
-                        foreach (var pending in sections.Skip(i + 1)) pending.Note = Text("Лимит запросов Steam", "Steam request limit reached");
+                        foreach (var pending in sections.Skip(i + 1)) pending.MarkUnavailable(Text("Лимит запросов Steam", "Steam request limit reached"));
                         break;
                     }
                 }
                 catch (Exception ex) when (ex is InvalidDataException or TimeoutException or AsyncJobFailedException)
                 {
-                    app.Note = Text("Не удалось прочитать", "Could not load files");
+                    app.MarkUnavailable(Text("Не удалось прочитать", "Could not load files"));
                 }
             }
         });
         return (sections, activeAccount ?? throw Error(message => new InvalidOperationException(message), Text("Сеанс Steam завершён.", "The Steam session has ended.")));
     }
-    static async Task<Dictionary<uint, string>> ResolveNames(SteamApps apps, uint[] ids, CancellationToken ct)
+
+    private static async Task<Dictionary<uint, string>> ResolveNames(SteamApps apps, uint[] ids, CancellationToken ct)
     {
         var names = new Dictionary<uint, string>();
         foreach (var group in ids.Chunk(100))

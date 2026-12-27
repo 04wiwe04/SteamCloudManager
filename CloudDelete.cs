@@ -23,7 +23,7 @@ internal static class CloudDelete
 
     internal static GamePlan Plan(Section game, IReadOnlyList<Entry> fresh)
     {
-        var files = fresh.Where(file => file.State == 0).ToArray();
+        var files = fresh.Where(file => file.IsActive).ToArray();
         if (fresh.Any(file => file.State is < 0 or > 2) ||
             files.Length > 0 && !MatchesSelection(files, fresh))
             throw Error(message => new InvalidOperationException(message), Text($"{game.Name} (AppID {game.Id}) · В списке есть строки, которые невозможно безопасно сопоставить.", $"{game.Name} (AppID {game.Id}) · Some files could not be matched safely."));
@@ -98,7 +98,7 @@ internal static class CloudDelete
 
         foreach (var file in selected)
         {
-            if (file.State != 0 || file.Sha.Length != 40 || file.Path.Length == 0) return false;
+            if (!file.CanSelectForDeletion) return false;
             // Remove rejects duplicate selections. Record equality also checks exact case and metadata.
             if (!byPath.Remove(file.Path, out var remote) || remote != file) return false;
         }
@@ -110,7 +110,7 @@ internal static class CloudDelete
         CancellationToken ct, bool entireGame = false)
     {
         bool Unchanged(List<Entry> fresh) => MatchesSelection(selected, fresh) &&
-            (!entireGame || fresh.Count(file => file.State == 0) == selected.Count &&
+            (!entireGame || fresh.Count(file => file.IsActive) == selected.Count &&
                 fresh.All(file => file.State is >= 0 and <= 2));
 
         info(Text($"Сверяю выбранные файлы со Steam · {selected.Count}", $"Checking selected files against Steam · {selected.Count}"));

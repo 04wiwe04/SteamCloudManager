@@ -41,21 +41,21 @@
             <RowDefinition />
             <RowDefinition Height="44" />
         </Grid.RowDefinitions>
-        <Border Background="#1B2838" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,0">
+        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="16,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="2" HorizontalAlignment="Right" x:Name="Connect" Content="Обновить облако" Visibility="Collapsed" Click="OpenLogin" Background="{StaticResource Accent}" Foreground="#102538" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Margin="0,0,16,0" x:Name="Connect" Content="Обновить облако" Visibility="Collapsed" Click="OpenLogin" Background="{StaticResource Accent}" Foreground="#102538" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="36" Height="36" CornerRadius="7" Background="#304C67">
                         <Path Width="21" Height="15" Stretch="Uniform" Stroke="#A8DDFB" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 5,13 A 3.5,3.5 0 0 1 4,6.2 A 5,5 0 0 1 13.5,5.6 A 3.8,3.8 0 1 1 16,13 Z" />
                     </Border>
                     <TextBlock Text="Steam Cloud Manager" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="EnglishFlag" Click="SelectLanguage" ToolTip="English (US)" AutomationProperties.Name="English (US)" Style="{StaticResource LanguageButton}">
                         <Image Width="30" Height="20" Source="{StaticResource UnitedStates}" />
                     </Button>

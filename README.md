@@ -1,48 +1,21 @@
 # Steam Cloud Manager
 
-Browse the files in your Steam Cloud account and delete selected saves or all cloud files for the games you choose. You can also delete Steam Input controller layouts stored in Steam Cloud. Games do not need to be installed.
-
-[**Download Steam Cloud Manager**](https://github.com/04wiwe04/SteamCloudManager/releases/latest/download/SteamCloudManager.exe) · [Release notes](https://github.com/04wiwe04/SteamCloudManager/releases/latest) · [Build from source](#build-from-source)
+Browse and delete Steam Cloud saves and Steam Input controller layouts without installing the games.
 
 **Windows x64** · **English and Russian** · **Portable**
 
+[**Download Steam Cloud Manager**](https://github.com/04wiwe04/SteamCloudManager/releases/latest/download/SteamCloudManager.exe) · [Release notes](https://github.com/04wiwe04/SteamCloudManager/releases/latest) · [Build from source](#build-from-source)
+
 > [!IMPORTANT]
-> **Before you sign in**  
-> If you do not trust the author or are uncomfortable signing in to your Steam account through a third-party app, do not use this utility. If you prefer to build your own copy, review the source code and dependencies first. Only proceed if you are satisfied that they are safe. Building from source alone does not guarantee safety.
-
-![Steam Cloud Manager in English with sample games and cloud files](docs/cloud.png)
-
-## How to use it
-
-1. Launch `SteamCloudManager.exe`. Use the flags in the header to switch between English and Russian.
-2. Select **Sign in to Steam** and confirm the request in the Steam mobile app using Steam Guard.
-3. Search by game name or AppID, then filter the file list by name or path. Hold Ctrl or Shift to select multiple items.
-4. Review the account, games and exact file paths in the confirmation window. Cancel if anything looks wrong.
+> Only sign in if you trust this third-party app. Review the code and dependencies first. Building from source alone does not guarantee safety. Remembering your sign-in stores a token in Windows Credential Manager.
 
 > [!WARNING]
-> Cloud deletion can be permanent. Steam may synchronize these changes to your devices later. Keep a separate backup of saves you want to preserve.
+> Deletion can be permanent and sync to other devices. Back up your saves and check the account and paths before confirming. Deleting all Steam Input layouts (AppID 241100) can affect multiple games.
 
-## Steam Input controller layouts
-
-Search for AppID `241100` (**Steam Input Configs**) to find controller layouts saved in Steam Cloud. Select the individual files you want to delete and check their paths before confirming. Deleting the entire section can remove layouts for multiple games.
-
-Only files that Steam lists for your account are available here. This does not reset every controller setting or directly edit local files. Steam may sync changes to other devices.
-
-## What the app accesses
-
-- The app reads your game list from Steam Remote Storage and retrieves file metadata from Steam Cloud. It does not scan installed games or directly change local saves.
-- Games with no active cloud files are hidden. Games whose contents could not be verified stay visible.
-- Before deleting files, the app checks the selection against Steam again. It requests a fresh list afterward to verify the result.
-- **Remember my sign-in on this PC** stores a Steam sign-in token in Windows Credential Manager. Leave it unchecked if you do not want to save your sign-in. **Sign out** removes the saved entry.
+![Steam Cloud Manager with sample data](docs/cloud.png)
 
 ## Build from source
 
-Install the .NET 10 SDK on Windows x64. From the repository root, run the following command in PowerShell.
+Run `dotnet publish -c Release -o release` with the .NET 10 SDK on Windows x64. The output is `release\SteamCloudManager.exe`.
 
-```powershell
-dotnet publish -c Release -o release
-```
-
-The output is `release\SteamCloudManager.exe`. The self-contained build includes the .NET runtime.
-
-Steam Cloud Manager is an independent project and is not affiliated with Valve.
+Steam Cloud Manager is independent and is not affiliated with Valve.

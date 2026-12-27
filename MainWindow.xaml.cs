@@ -6,15 +6,15 @@ namespace SteamCloudManager;
 
 public partial class MainWindow : Window
 {
-    readonly SteamReader steam = new();
-    Section[] sections = [];
-    string? cloudAccount;
-    Section? current;
-    bool selecting;
-    bool ShowEmptyCloud => cloudAccount != null && sections.All(app => app.ConfirmedEmpty);
-    UiText statusText;
-    UiText authText;
-    UiText qrText;
+    private readonly SteamReader steam = new();
+    private Section[] sections = [];
+    private string? cloudAccount;
+    private Section? current;
+    private bool selecting;
+    private bool ShowEmptyCloud => cloudAccount != null && sections.All(app => app.ConfirmedEmpty);
+    private UiText statusText;
+    private UiText authText;
+    private UiText qrText;
 
     public MainWindow()
     {
@@ -26,11 +26,11 @@ public partial class MainWindow : Window
         Loaded += RestoreRememberedLogin;
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == System.Windows.Input.Key.Escape && Dialog.IsVisible) CancelLogin(this, new());
+            if (e.Key == System.Windows.Input.Key.Escape && Dialog.IsVisible) CancelSignInOperation();
         };
     }
 
-    void RestoreRememberedLogin(object sender, RoutedEventArgs e)
+    private async void RestoreRememberedLogin(object sender, RoutedEventArgs e)
     {
         Loaded -= RestoreRememberedLogin;
         try
@@ -38,7 +38,7 @@ public partial class MainWindow : Window
             steam.RestoreLogin();
             if (!steam.HasSavedLogin) return;
             RememberLogin.IsChecked = true;
-            OpenLogin(this, new RoutedEventArgs());
+            await StartLogin();
         }
         catch (InvalidOperationException ex) { SetStatus(Message(ex)); }
     }
@@ -51,17 +51,17 @@ public partial class MainWindow : Window
         ApplyLanguage();
     }
 
-    void SetStatus(UiText text)
+    private void SetStatus(UiText text)
     {
         statusText = text;
         Status.Text = text;
         Status.ToolTip = text.Value;
     }
 
-    void SetAuth(UiText text) { authText = text; AuthNote.Text = text; }
-    void SetQr(UiText text) { qrText = text; QrHint.Text = text; }
+    private void SetAuth(UiText text) { authText = text; AuthNote.Text = text; }
+    private void SetQr(UiText text) { qrText = text; QrHint.Text = text; }
 
-    void ApplyLanguage()
+    private void ApplyLanguage()
     {
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(Culture.IetfLanguageTag);
         EnglishFlag.Tag = English ? "Selected" : null;
@@ -86,30 +86,28 @@ public partial class MainWindow : Window
         SetQr(qrText);
         UpdateWelcome();
         UpdateSectionText();
-        Progress();
+        UpdateProgress();
         var selectedFiles = Files.SelectedItems.OfType<Entry>().ToArray();
         Files.Items.Refresh();
         foreach (var file in selectedFiles)
             if (!Files.SelectedItems.Contains(file)) Files.SelectedItems.Add(file);
         UpdateEmptyState();
-        ReadDetail(this, null);
+        UpdateFileSelection();
     }
 
-    internal void Present(Section[] data, string account)
+    private void Present(Section[] data, string account)
     {
         sections = data;
         cloudAccount = account;
-        int skipped = sections.Count(app => app.Live == null);
+        int skipped = sections.Count(app => app.ActiveFiles == null);
         SetStatus(ShowEmptyCloud ? (UiText)""
             : skipped == 0 ? Text("Облако обновлено.", "Cloud refreshed.")
             : Text($"Steam не вернул файлы для {skipped} разделов.", $"Steam did not return files for {skipped} sections."));
-        ForgetSteam.Visibility = Visibility.Visible;
-        UpdateWelcome();
         Rebuild();
-        Progress();
+        UpdateProgress();
     }
 
-    void UpdateWelcome()
+    private void UpdateWelcome()
     {
         bool signedIn = cloudAccount != null;
         bool empty = ShowEmptyCloud;
@@ -127,25 +125,25 @@ public partial class MainWindow : Window
         Connect.Content = Busy ? T("Остановить", "Stop") : T("Обновить облако", "Refresh cloud");
     }
 
-    void UpdateActions()
+    private void UpdateActions()
     {
         Connect.IsEnabled = true;
         UpdateWelcome();
         ForgetSteam.IsEnabled = !Busy;
         ForgetSteam.Visibility = cloudAccount == null && !steam.HasSavedLogin ? Visibility.Collapsed : Visibility.Visible;
-        DeleteCloud.IsEnabled = !Busy && current?.LiveAccount != null && SelectedCloudFiles().Any();
+        UpdateFileSelection();
         UpdateDeleteGames();
     }
 
-    void Progress()
+    private void UpdateProgress()
     {
         if (cloudAccount == null || ShowEmptyCloud) { Meter.Text = ""; return; }
-        int read = sections.Count(app => app.Live != null);
+        int read = sections.Count(app => app.ActiveFiles != null);
         int files = sections.Sum(app => app.LiveCount ?? 0);
         Meter.Text = T($"Проверено разделов {read}/{sections.Length} · Файлы {files}", $"Sections checked {read}/{sections.Length} · Files {files}");
     }
 
-    void Rebuild()
+    private void Rebuild()
     {
         if (Search == null || Apps == null) return;
         var query = Search.Text.Trim();
@@ -154,31 +152,36 @@ public partial class MainWindow : Window
             .OrderByDescending(app => app.HasName).ThenBy(app => app.Name).ThenBy(app => app.Id).ToArray();
         uint? previous = current?.Id;
         selecting = true;
-        Apps.ItemsSource = rows;
-        Apps.SelectedItem = rows.FirstOrDefault(app => app.Id == previous) ?? rows.FirstOrDefault();
-        selecting = false;
-        ChooseApp(this, null);
+        try
+        {
+            Apps.ItemsSource = rows;
+            Apps.SelectedItem = rows.FirstOrDefault(app => app.Id == previous) ?? rows.FirstOrDefault();
+        }
+        finally { selecting = false; }
+        SelectCurrentApp();
     }
 
-    void FilterApps(object sender, TextChangedEventArgs e) => Rebuild();
+    private void FilterApps(object sender, TextChangedEventArgs e) => Rebuild();
 
-    void UpdateDeleteGames()
+    private void UpdateDeleteGames()
     {
         var count = Apps.SelectedItems.Count;
         DeleteGames.IsEnabled = cloudAccount != null && !Busy && count > 0;
     }
 
-    void ChooseApp(object sender, SelectionChangedEventArgs? e)
+    private void ChooseApp(object sender, SelectionChangedEventArgs e) => SelectCurrentApp();
+
+    private void SelectCurrentApp()
     {
         if (selecting || Files == null) return;
         UpdateDeleteGames();
         current = Apps.SelectedItem as Section;
-        PathFilter.Clear();
         UpdateSectionText();
-        FilterFiles(this, null);
+        if (PathFilter.Text.Length > 0) PathFilter.Clear();
+        else UpdateFileList();
     }
 
-    void UpdateSectionText()
+    private void UpdateSectionText()
     {
         Category.Text = current?.Sub ?? "";
         TitleText.Text = current?.Name ?? (cloudAccount == null
@@ -189,7 +192,9 @@ public partial class MainWindow : Window
         Explainer.Visibility = Explainer.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    void FilterFiles(object sender, TextChangedEventArgs? e)
+    private void FilterFiles(object sender, TextChangedEventArgs e) => UpdateFileList();
+
+    private void UpdateFileList()
     {
         if (Files == null || Empty == null || PathFilter == null) return;
         var query = PathFilter.Text.Trim();
@@ -199,21 +204,22 @@ public partial class MainWindow : Window
         Files.ItemsSource = shown;
         Empty.Visibility = shown.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateEmptyState();
-        FileCount.Text = current?.Live == null ? "" : $"{shown.Length} / {current.LiveCount}";
-        ReadDetail(this, null);
+        FileCount.Text = current?.ActiveFiles == null ? "" : $"{shown.Length} / {current.LiveCount}";
+        UpdateFileSelection();
     }
 
-    void UpdateEmptyState()
+    private void UpdateEmptyState()
     {
         Empty.Text = cloudAccount == null ? T("Войдите через Steam Guard, чтобы открыть облако аккаунта.", "Sign in with Steam Guard to view the cloud.")
-
             : current == null ? T("По этому запросу разделы не найдены.", "No sections match your search.")
-            : current.Live == null ? T("Steam пока не вернул файлы этого раздела.", "Steam has not returned files for this section.")
+            : current.ActiveFiles == null ? T("Steam пока не вернул файлы этого раздела.", "Steam has not returned files for this section.")
             : current.LiveCount == 0 ? T("В этом разделе нет учтённых файлов.", "There are no active files in this section.")
             : T("Файлы по этому запросу не найдены.", "No files match your search.");
     }
 
-    void ReadDetail(object sender, SelectionChangedEventArgs? e)
+    private void ReadDetail(object sender, SelectionChangedEventArgs e) => UpdateFileSelection();
+
+    private void UpdateFileSelection()
     {
         if (Files == null || Detail == null) return;
         int eligible = SelectedCloudFiles().Count();
@@ -224,9 +230,9 @@ public partial class MainWindow : Window
             : (Files.SelectedItem as Entry)?.Path ?? "";
     }
 
-    void ForgetSteamLogin(object sender, RoutedEventArgs e)
+    private void ForgetSteamLogin(object sender, RoutedEventArgs e)
     {
-        if (active != null) return;
+        if (Busy) return;
         try { steam.SignOut(); }
         catch (InvalidOperationException ex) { SetStatus(Message(ex)); return; }
         RememberLogin.IsChecked = false;
@@ -236,7 +242,7 @@ public partial class MainWindow : Window
         Search.Clear();
         UpdateActions();
         Rebuild();
-        Progress();
+        UpdateProgress();
         SetStatus(Text("Вход не выполнен", "Signed out"));
     }
 }
