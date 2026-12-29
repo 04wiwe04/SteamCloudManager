@@ -26,5 +26,9 @@ internal static class UiLanguage
         return exception;
     }
 
+    internal static InvalidDataException InvalidData(string ru, string en) => Error(s => new InvalidDataException(s), Text(ru, en));
+    internal static InvalidOperationException InvalidOperation(string ru, string en) => Error(s => new InvalidOperationException(s), Text(ru, en));
+    internal static TimeoutException Timeout(string ru, string en) => Error(s => new TimeoutException(s), Text(ru, en));
+
     internal static UiText Message(Exception exception) => exception.Data[typeof(UiText)] is UiText text ? text : exception.Message;
 }

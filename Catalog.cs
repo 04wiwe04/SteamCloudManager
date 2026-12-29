@@ -17,8 +17,8 @@ public sealed class Section(uint id, string name)
 {
     public uint Id { get; } = id;
     public string Name { get; } = name;
-    public string Label => Id.ToString();
-    public bool HasName => Name != $"App {Id}";
+    public string Label { get; } = id.ToString();
+    public bool HasName { get; } = name != $"App {id}";
     internal Entry[]? ActiveFiles { get; private set; }
     internal string? LiveAccount { get; private set; }
     internal UiText Note { get; private set; } = "";
@@ -32,7 +32,7 @@ public sealed class Section(uint id, string name)
 
     internal void SetFiles(string account, List<Entry> files)
     {
-        var active = files.Where(file => file.IsActive).ToArray();
+        var active = files.Where(file => file.IsActive).OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         totalBytes = active.Sum(file => file.Bytes);
         ActiveFiles = active;
         ConfirmedEmpty = files.All(file => file.State is 1 or 2);

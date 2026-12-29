@@ -26,7 +26,7 @@ internal static class CloudDelete
         var files = fresh.Where(file => file.IsActive).ToArray();
         if (fresh.Any(file => file.State is < 0 or > 2) ||
             files.Length > 0 && !MatchesSelection(files, fresh))
-            throw Error(message => new InvalidOperationException(message), Text($"{game.Name} (AppID {game.Id}) · В списке есть строки, которые невозможно безопасно сопоставить.", $"{game.Name} (AppID {game.Id}) · Some files could not be matched safely."));
+            throw InvalidOperation($"{game.Name} (AppID {game.Id}) · В списке есть строки, которые невозможно безопасно сопоставить.", $"{game.Name} (AppID {game.Id}) · Some files could not be matched safely.");
         return new(game, files);
     }
 

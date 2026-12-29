@@ -2,6 +2,11 @@
 
 ## Project philosophy
 
+- Optimize for a single maintainer. Prefer short, readable paths and
+  remove duplication before adding new layers. Avoid line-count targets.
+- Keep checks focused on changed behavior and safety. Prefer small
+  offline checks over adding test infrastructure to the application.
+
 - Keep the application lightweight, compact and easy to maintain.
 - Keep the codebase simple. Avoid unnecessary abstractions,
   dependencies, compatibility layers and speculative features.

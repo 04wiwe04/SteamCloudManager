@@ -52,45 +52,34 @@ public partial class MainWindow
         UiText[] details = [];
         try
         {
-            var outcome = await Task.Run(async () =>
-            {
-                (UiText Message, UiText[] Details)? result = null;
-                void Report(UiText text) => ReportSession(session, text);
-                await steam.RunSession(account,
-                    url => Dispatcher.InvokeAsync(() => ShowSessionQr(session, url)),
-                    Report,
-                    session.Token,
-                    async (cloud, id, ct) =>
+            void Report(UiText text) => ReportSession(session, text);
+            (status, details) = await Task.Run(() => steam.RunSession(account,
+                url => Dispatcher.InvokeAsync(() => ShowSessionQr(session, url)),
+                Report,
+                session.Token,
+                async (_, cloud, id, ct) =>
+                {
+                    void Update(Section game, List<Entry>? rows) => Dispatcher.Invoke(() =>
                     {
-                        void Update(Section game, List<Entry>? rows) => Dispatcher.Invoke(() =>
-                        {
-                            if (rows == null) game.MarkUnavailable();
-                            else game.SetFiles(id, rows);
-                        });
-                        bool Confirm(CloudDelete.GamePlan[] plans) => Dispatcher.Invoke(() =>
-                        {
-                            if (ct.IsCancellationRequested || !IsLoaded) return false;
-                            confirmed = ConfirmDeletion(plans, id);
-                            if (confirmed) Connect.IsEnabled = false;
-                            return confirmed;
-                        });
-                        if (files == null)
-                        {
-                            result = await CloudDelete.RunGames(cloud, games, Confirm, Report, Update, ct);
-                        }
-                        else
-                        {
-                            var game = games[0];
-                            var outcome = await CloudDelete.Run(cloud, game, files,
-                                () => Confirm([new(game, files)]), Report, ct);
-                            Update(game, outcome.Files);
-                            result = (outcome.Message, outcome.Details);
-                        }
+                        if (rows == null) game.MarkUnavailable();
+                        else game.SetFiles(id, rows);
                     });
-                return result ?? throw Error(message => new InvalidOperationException(message), Text("Steam не вернул результат операции.", "Steam did not report the outcome."));
-            });
-            status = outcome.Message;
-            details = outcome.Details;
+                    bool Confirm(CloudDelete.GamePlan[] plans) => Dispatcher.Invoke(() =>
+                    {
+                        if (ct.IsCancellationRequested || !IsLoaded) return false;
+                        confirmed = ConfirmDeletion(plans, id);
+                        if (confirmed) Connect.IsEnabled = false;
+                        return confirmed;
+                    });
+                    if (files == null)
+                        return await CloudDelete.RunGames(cloud, games, Confirm, Report, Update, ct);
+
+                    var game = games[0];
+                    var outcome = await CloudDelete.Run(cloud, game, files,
+                        () => Confirm([new(game, files)]), Report, ct);
+                    Update(game, outcome.Files);
+                    return (outcome.Message, outcome.Details);
+                }));
         }
         catch (Exception ex)
         {

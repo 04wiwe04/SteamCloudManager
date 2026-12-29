@@ -9,41 +9,33 @@ internal sealed class SteamReader
 {
     internal sealed record SessionLogin(string AccountId, string AccountName, string Token);
 
-    internal sealed class LoginCache
+    private sealed class SavedLoginRejectedException : Exception { }
+    private volatile SessionLogin? cached;
+
+    private SessionLogin? LoginFor(string? expected)
     {
-        private SessionLogin? saved;
-
-        public void Remember(SessionLogin login) => Volatile.Write(ref saved, login);
-        public void Forget() => Volatile.Write(ref saved, null);
-
-        public SessionLogin? ForAccount(string? expected)
-        {
-            var login = Volatile.Read(ref saved);
-            return expected == null || login?.AccountId == expected ? login : null;
-        }
+        var login = cached;
+        return expected == null || login?.AccountId == expected ? login : null;
     }
 
-    private sealed class SavedLoginRejectedException : Exception { }
-
-    private readonly LoginCache logins = new();
     private readonly WindowsSteamLogin storage = new();
 
     internal bool RememberOnThisPc { get; set; }
     internal void RestoreLogin()
     {
         if (storage.Load() is not { } saved) return;
-        logins.Remember(saved);
+        cached = saved;
         RememberOnThisPc = true;
     }
 
     internal void SignOut()
     {
         storage.Forget();
-        logins.Forget();
+        cached = null;
         RememberOnThisPc = false;
     }
 
-    internal bool HasSavedLogin => logins.ForAccount(null) != null;
+    internal bool HasSavedLogin => cached != null;
 
     internal sealed class ReadRejected(EResult result, string title) : InvalidOperationException(T($"{title} · Steam не вернул список · {result}", $"{title} · Steam did not return the file list · {result}"))
     {
@@ -61,41 +53,38 @@ internal sealed class SteamReader
 
     internal static List<Entry> Decode(CCloud_GetAppFileChangelist_Response data)
     {
-        if (data.is_only_delta) throw Error(message => new InvalidDataException(message), Text("Сервер прислал только изменения", "Steam returned a partial file list."));
-        var files = new List<Entry>();
+        if (data.is_only_delta) throw InvalidData("Сервер прислал только изменения", "Steam returned a partial file list.");
+        var files = new List<Entry>(data.files.Count);
         foreach (var f in data.files)
         {
             var prefix = "";
             if (f.ShouldSerializepath_prefix_index())
             {
-                if (f.path_prefix_index >= data.path_prefixes.Count) throw Error(message => new InvalidDataException(message), Text("Неизвестный префикс", "Steam returned an unknown path prefix."));
+                if (f.path_prefix_index >= data.path_prefixes.Count) throw InvalidData("Неизвестный префикс", "Steam returned an unknown path prefix.");
                 prefix = data.path_prefixes[(int)f.path_prefix_index];
             }
-            if (string.IsNullOrEmpty(f.file_name)) throw Error(message => new InvalidDataException(message), Text("Пустое имя файла", "Steam returned an empty filename."));
+            if (string.IsNullOrEmpty(f.file_name)) throw InvalidData("Пустое имя файла", "Steam returned an empty filename.");
             string full = prefix + f.file_name;
             files.Add(new Entry(full, f.raw_file_size, (long)f.time_stamp, Convert.ToHexString(f.sha_file ?? []), (int)f.persist_state));
         }
         return files;
     }
 
-    internal async Task<(Section[] Sections, string Account)> Scan(Action<string?> qr, Action<UiText> info, CancellationToken cancel)
-    {
-        Section[] sections = [];
-        string? activeAccount = null;
-        await WithSession(null, qr, info, cancel, async (client, cloud, account, ct) =>
+    internal Task<(Section[] Sections, string Account)> Scan(Action<string?> qr, Action<UiText> info, CancellationToken cancel) =>
+        RunSession(null, qr, info, cancel, async (client, cloud, account, ct) =>
         {
-            activeAccount = account;
             info(Text("Открываю список облака аккаунта…", "Opening the Steam Cloud list…"));
-            var login = logins.ForAccount(account)
-                ?? throw Error(message => new InvalidOperationException(message), Text("Сеанс Steam завершён.", "The Steam session has ended."));
+            var login = LoginFor(account)
+                ?? throw InvalidOperation("Сеанс Steam завершён.", "The Steam session has ended.");
             var web = await client.Authentication.GenerateAccessTokenForAppAsync(client.SteamID!, login.Token, false)
                 .WaitAsync(TimeSpan.FromSeconds(25), ct);
-            sections = await CloudIndex.ReadAsync(client.SteamID!.ConvertToUInt64(), web.AccessToken, ct);
+            var sections = await CloudIndex.ReadAsync(client.SteamID!.ConvertToUInt64(), web.AccessToken, ct);
             var unknown = sections.Where(app => !app.HasName).Select(app => app.Id).ToArray();
             if (unknown.Length > 0)
             {
                 var names = await ResolveNames(client.GetHandler<SteamApps>()!, unknown, ct);
-                sections = sections.Select(app => names.TryGetValue(app.Id, out var name) ? new Section(app.Id, name) : app).ToArray();
+                for (int i = 0; i < sections.Length; i++)
+                    if (names.TryGetValue(sections[i].Id, out var name)) sections[i] = new Section(sections[i].Id, name);
             }
 
             for (int i = 0; i < sections.Length; i++)
@@ -122,9 +111,8 @@ internal sealed class SteamReader
                     app.MarkUnavailable(Text("Не удалось прочитать", "Could not load files"));
                 }
             }
+            return (sections, account);
         });
-        return (sections, activeAccount ?? throw Error(message => new InvalidOperationException(message), Text("Сеанс Steam завершён.", "The Steam session has ended.")));
-    }
 
     private static async Task<Dictionary<uint, string>> ResolveNames(SteamApps apps, uint[] ids, CancellationToken ct)
     {
@@ -145,30 +133,26 @@ internal sealed class SteamReader
         return names;
     }
 
-    internal Task RunSession(string? expected, Action<string?> qr, Action<UiText> info,
-        CancellationToken cancel, Func<Cloud, string, CancellationToken, Task> run) =>
-        WithSession(expected, qr, info, cancel, (_, cloud, account, ct) => run(cloud, account, ct));
-
-    private async Task WithSession(string? expected, Action<string?> qr, Action<UiText> info,
-        CancellationToken cancel, Func<SteamClient, Cloud, string, CancellationToken, Task> run)
+    internal async Task<TResult> RunSession<TResult>(string? expected, Action<string?> qr, Action<UiText> info,
+        CancellationToken cancel, Func<SteamClient, Cloud, string, CancellationToken, Task<TResult>> run)
     {
-        var saved = logins.ForAccount(expected);
+        var saved = LoginFor(expected);
         try
         {
-            await RunSessionCore(expected, saved, qr, info, cancel, run);
+            return await RunSessionCore(expected, saved, qr, info, cancel, run);
         }
         catch (SavedLoginRejectedException)
         {
-            logins.Forget();
+            cached = null;
             storage.Forget();
             cancel.ThrowIfCancellationRequested();
             info(Text("Steam запросил новый вход…", "Steam requested a new sign-in…"));
-            await RunSessionCore(expected ?? saved?.AccountId, null, qr, info, cancel, run);
+            return await RunSessionCore(expected ?? saved?.AccountId, null, qr, info, cancel, run);
         }
     }
 
-    private async Task RunSessionCore(string? expected, SessionLogin? saved, Action<string?> qr, Action<UiText> info,
-        CancellationToken cancel, Func<SteamClient, Cloud, string, CancellationToken, Task> run)
+    private async Task<TResult> RunSessionCore<TResult>(string? expected, SessionLogin? saved, Action<string?> qr, Action<UiText> info,
+        CancellationToken cancel, Func<SteamClient, Cloud, string, CancellationToken, Task<TResult>> run)
     {
         var client = new SteamClient();
         var user = client.GetHandler<SteamUser>()!;
@@ -220,21 +204,21 @@ internal sealed class SteamReader
                 if (saved != null && logged is EResult.InvalidPassword or EResult.AccessDenied or EResult.Expired
                     or EResult.Revoked or EResult.InvalidSignature or EResult.AccountLogonDenied)
                     throw new SavedLoginRejectedException();
-                throw Error(message => new InvalidOperationException(message), Text($"Вход отклонён Steam · {logged}", $"Steam rejected sign-in · {logged}"));
+                throw InvalidOperation($"Вход отклонён Steam · {logged}", $"Steam rejected sign-in · {logged}");
             }
             var accountId = client.SteamID?.AccountID.ToString();
             var requiredAccount = expected ?? saved?.AccountId;
             if (accountId == null || requiredAccount != null && accountId != requiredAccount)
             {
-                logins.Forget();
-                throw Error(message => new InvalidOperationException(message), Text("Аккаунт Steam отличается от ожидаемого. Операция отменена.", "The Steam account does not match. The operation was canceled."));
+                cached = null;
+                throw InvalidOperation("Аккаунт Steam отличается от ожидаемого. Операция отменена.", "The Steam account does not match. The operation was canceled.");
             }
             ct.ThrowIfCancellationRequested();
             var verified = new SessionLogin(accountId, accountName, token);
             if (RememberOnThisPc && saved == null) storage.Save(verified);
-            logins.Remember(verified);
+            cached = verified;
             qr(null);
-            await run(client, cloud, accountId, ct);
+            return await run(client, cloud, accountId, ct);
         }
         finally
         {
@@ -268,8 +252,7 @@ internal sealed class SteamReader
             try { return await auth.PollingWaitForResultAsync(approval.Token); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                throw Error(message => new TimeoutException(message),
-                    Text("Время подтверждения Steam Guard истекло.", "Steam Guard approval timed out."));
+                throw Timeout("Время подтверждения Steam Guard истекло.", "Steam Guard approval timed out.");
             }
         }
         finally

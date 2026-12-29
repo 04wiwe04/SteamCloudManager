@@ -97,7 +97,7 @@ public partial class MainWindow : Window
 
     private void Present(Section[] data, string account)
     {
-        sections = data;
+        sections = data.OrderByDescending(app => app.HasName).ThenBy(app => app.Name).ThenBy(app => app.Id).ToArray();
         cloudAccount = account;
         int skipped = sections.Count(app => app.ActiveFiles == null);
         SetStatus(ShowEmptyCloud ? (UiText)""
@@ -148,8 +148,7 @@ public partial class MainWindow : Window
         if (Search == null || Apps == null) return;
         var query = Search.Text.Trim();
         var rows = sections.Where(app => !app.ConfirmedEmpty &&
-            (app.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || app.Label.Contains(query)))
-            .OrderByDescending(app => app.HasName).ThenBy(app => app.Name).ThenBy(app => app.Id).ToArray();
+            (app.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || app.Label.Contains(query))).ToArray();
         uint? previous = current?.Id;
         selecting = true;
         try
@@ -163,11 +162,8 @@ public partial class MainWindow : Window
 
     private void FilterApps(object sender, TextChangedEventArgs e) => Rebuild();
 
-    private void UpdateDeleteGames()
-    {
-        var count = Apps.SelectedItems.Count;
-        DeleteGames.IsEnabled = cloudAccount != null && !Busy && count > 0;
-    }
+    private void UpdateDeleteGames() =>
+        DeleteGames.IsEnabled = cloudAccount != null && !Busy && Apps.SelectedItems.Count > 0;
 
     private void ChooseApp(object sender, SelectionChangedEventArgs e) => SelectCurrentApp();
 
@@ -199,8 +195,8 @@ public partial class MainWindow : Window
         if (Files == null || Empty == null || PathFilter == null) return;
         var query = PathFilter.Text.Trim();
         var available = current?.ActiveFiles ?? [];
-        var shown = available.Where(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+        var shown = query.Length == 0 ? available :
+            available.Where(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
         Files.ItemsSource = shown;
         Empty.Visibility = shown.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateEmptyState();
