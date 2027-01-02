@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Rebuild();
-        SetStatus(Text("Вход не выполнен", "Signed out"));
+        statusText = Text("Вход не выполнен", "Signed out");
         ApplyLanguage();
         Closing += (_, _) => active?.Cancel();
         Loaded += RestoreRememberedLogin;
@@ -103,8 +103,7 @@ public partial class MainWindow : Window
         SetStatus(ShowEmptyCloud ? (UiText)""
             : skipped == 0 ? Text("Облако обновлено.", "Cloud refreshed.")
             : Text($"Steam не вернул файлы для {skipped} разделов.", $"Steam did not return files for {skipped} sections."));
-        Rebuild();
-        UpdateProgress();
+        RefreshSections();
     }
 
     private void UpdateWelcome()
@@ -120,9 +119,8 @@ public partial class MainWindow : Window
             : empty ? T("Обновите облако, чтобы проверить ещё раз.", "Refresh the cloud to check again.")
             : T("Войдите в Steam, чтобы увидеть игры и файлы, сохранённые в облаке.", "Sign in to Steam to see your games and files stored in the cloud.");
         RememberLogin.Visibility = signedIn || Busy ? Visibility.Collapsed : Visibility.Visible;
-        WelcomeConnect.Content = Busy ? T("Остановить", "Stop")
-            : signedIn ? T("Обновить облако", "Refresh cloud") : T("Войти в Steam", "Sign in to Steam");
         Connect.Content = Busy ? T("Остановить", "Stop") : T("Обновить облако", "Refresh cloud");
+        WelcomeConnect.Content = signedIn || Busy ? Connect.Content : T("Войти в Steam", "Sign in to Steam");
     }
 
     private void UpdateActions()
@@ -141,6 +139,12 @@ public partial class MainWindow : Window
         int read = sections.Count(app => app.ActiveFiles != null);
         int files = sections.Sum(app => app.LiveCount ?? 0);
         Meter.Text = T($"Проверено разделов {read}/{sections.Length} · Файлы {files}", $"Sections checked {read}/{sections.Length} · Files {files}");
+    }
+
+    private void RefreshSections()
+    {
+        Rebuild();
+        UpdateProgress();
     }
 
     private void Rebuild()
@@ -237,8 +241,7 @@ public partial class MainWindow : Window
         current = null;
         Search.Clear();
         UpdateActions();
-        Rebuild();
-        UpdateProgress();
+        RefreshSections();
         SetStatus(Text("Вход не выполнен", "Signed out"));
     }
 }

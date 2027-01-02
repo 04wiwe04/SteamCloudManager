@@ -102,8 +102,7 @@ public partial class MainWindow
         finally
         {
             EndOperation();
-            Rebuild();
-            UpdateProgress();
+            RefreshSections();
         }
         SetStatus(status);
         if (details.Length > 0 && IsLoaded)
